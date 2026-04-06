@@ -12,7 +12,8 @@
     "test:run": "vitest run",
     "deploy": "opennextjs-cloudflare build && opennextjs-cloudflare deploy",
     "preview": "opennextjs-cloudflare build && opennextjs-cloudflare preview",
-    "cf-typegen": "wrangler types --env-interface CloudflareEnv ./cloudflare-env.d.ts"
+    "cf-typegen": "wrangler types --env-interface CloudflareEnv ./cloudflare-env.d.ts",
+    "verify-openai": "node scripts/verify-openai.mjs"
   },
   "dependencies": {
     "@ai-sdk/openai": "^2.0.53",

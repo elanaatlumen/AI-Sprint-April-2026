@@ -23,6 +23,11 @@
 			"binding": "quizmaker_app_database",
 			"database_name": "quizmaker-app-database",
 			"database_id": "370f62d7-ca2b-4667-97d8-f9fd97f7bc38"
+		},
+		{
+			"binding": "quizmaker_app_database_1",
+			"database_name": "quizmaker-app-database",
+			"database_id": "00f9cf6e-c52f-4918-8a1c-0929806f1390"
 		}
 	]
 	/**
