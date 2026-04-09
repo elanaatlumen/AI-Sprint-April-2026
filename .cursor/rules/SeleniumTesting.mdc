@@ -23,9 +23,9 @@ Rules are phrased as SHOULD / SHOULD NOT and represent preferred patterns for Cu
 
 ---
 
-## Canonical Project Structure
+## Canonical Project Structure (QuizMaker)
 ```text
-tests/ui/
+test_suites/UI_tests/
  ├─ src/
  │   ├─ base          # Base test classes, driver factory
  │   ├─ pages         # Page Object Model classes

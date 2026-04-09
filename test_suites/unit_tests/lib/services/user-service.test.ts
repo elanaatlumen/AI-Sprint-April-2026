@@ -3,7 +3,7 @@
  */
 
 import { describe, it, expect, beforeEach, vi } from "vitest";
-import { UserService, User } from "./user-service";
+import { UserService, User } from "@/lib/services/user-service";
 import type { D1Database } from "@/lib/d1-client";
 
 vi.mock("@/lib/d1-client", () => ({

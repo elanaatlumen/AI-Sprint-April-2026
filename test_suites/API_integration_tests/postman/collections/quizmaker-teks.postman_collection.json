@@ -1,0 +1,162 @@
+{
+  "info": {
+    "_postman_id": "a1b2c3d4-teks-0004-quizmaker",
+    "name": "QuizMaker Integration — TEKS generate API",
+    "description": "Stage 4: POST /api/mcqs/generate-teks — auth, validation, deterministic mock when OPENAI_LIVE_CALLS is not \"true\". Self-contained signup. Prerequisite: app at {{baseUrl}}.",
+    "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
+  },
+  "event": [
+    {
+      "listen": "prerequest",
+      "script": {
+        "exec": [
+          "if (!pm.collectionVariables.get('teksUserEmail')) {",
+          "    const ts = Date.now();",
+          "    pm.collectionVariables.set('teksUserEmail', 'integration-teks-' + ts + '@example.com');",
+          "    pm.collectionVariables.set('teksPassword', 'TestPassw0rd!');",
+          "    pm.collectionVariables.set('teksFirstName', 'TEKS');",
+          "    pm.collectionVariables.set('teksLastName', 'Integration');",
+          "}"
+        ],
+        "type": "text/javascript"
+      }
+    }
+  ],
+  "item": [
+    {
+      "name": "TEKS generate API",
+      "item": [
+        {
+          "name": "INT-TEKS-401 — POST /api/mcqs/generate-teks (no cookie)",
+          "request": {
+            "method": "POST",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "body": {
+              "mode": "raw",
+              "raw": "{}"
+            },
+            "url": "{{baseUrl}}/api/mcqs/generate-teks"
+          },
+          "protocolProfileBehavior": { "disableCookies": true },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "pm.test('401', () => pm.response.to.have.status(401));",
+                  "pm.test('Authentication required', () => pm.expect(pm.response.json().error).to.eql('Authentication required'));"
+                ],
+                "type": "text/javascript"
+              }
+            }
+          ]
+        },
+        {
+          "name": "INT-TEKS-SETUP — POST /api/auth/signup",
+          "request": {
+            "method": "POST",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"firstName\": \"{{teksFirstName}}\",\n  \"lastName\": \"{{teksLastName}}\",\n  \"email\": \"{{teksUserEmail}}\",\n  \"password\": \"{{teksPassword}}\"\n}"
+            },
+            "url": "{{baseUrl}}/api/auth/signup"
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "pm.test('201 signup', () => pm.response.to.have.status(201));"
+                ],
+                "type": "text/javascript"
+              }
+            }
+          ]
+        },
+        {
+          "name": "INT-TEKS-400a — POST generate-teks (Zod: empty body)",
+          "request": {
+            "method": "POST",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "body": {
+              "mode": "raw",
+              "raw": "{}"
+            },
+            "url": "{{baseUrl}}/api/mcqs/generate-teks"
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "pm.test('400', () => pm.response.to.have.status(400));",
+                  "const j = pm.response.json();",
+                  "pm.test('Invalid request data', () => pm.expect(j.error).to.eql('Invalid request data'));"
+                ],
+                "type": "text/javascript"
+              }
+            }
+          ]
+        },
+        {
+          "name": "INT-TEKS-400b — POST generate-teks (validateTeksRequest: whitespace topic)",
+          "request": {
+            "method": "POST",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"subject\": \"Mathematics\",\n  \"grade_level\": \"Grade 3\",\n  \"strand_name\": \"Number and operations\",\n  \"standard_code\": \"TEKS.MA.3.2.A\",\n  \"standard_description\": \"Compose and decompose numbers up to 100,000 as a sum of place-value parts.\",\n  \"topic_specifics\": \"   \"\n}"
+            },
+            "url": "{{baseUrl}}/api/mcqs/generate-teks"
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "pm.test('400', () => pm.response.to.have.status(400));",
+                  "const j = pm.response.json();",
+                  "pm.test('Validation failed', () => pm.expect(j.error).to.eql('Validation failed'));",
+                  "pm.test('details array', () => pm.expect(j.details).to.be.an('array'));"
+                ],
+                "type": "text/javascript"
+              }
+            }
+          ]
+        },
+        {
+          "name": "INT-TEKS-200 — POST generate-teks (mock path)",
+          "request": {
+            "method": "POST",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"subject\": \"Mathematics\",\n  \"grade_level\": \"Grade 3\",\n  \"strand_name\": \"Number and operations\",\n  \"standard_code\": \"TEKS.MA.3.2.A\",\n  \"standard_description\": \"Compose and decompose numbers up to 100,000 as a sum of so many ten thousands, so many thousands, so many hundreds, so many tens, and so many ones.\",\n  \"topic_specifics\": \"Integration test: place value and number composition using concrete models.\"\n}"
+            },
+            "url": "{{baseUrl}}/api/mcqs/generate-teks"
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "pm.test('200', () => pm.response.to.have.status(200));",
+                  "const j = pm.response.json();",
+                  "pm.test('MCQ shape', () => {",
+                  "    pm.expect(j.title).to.be.a('string');",
+                  "    pm.expect(j.question).to.be.a('string').and.to.have.length.of.at.least(20);",
+                  "    pm.expect(j.choices).to.be.an('array').with.lengthOf(4);",
+                  "    const correct = j.choices.filter(c => c.is_correct === true);",
+                  "    pm.expect(correct).to.have.lengthOf(1);",
+                  "});"
+                ],
+                "type": "text/javascript"
+              }
+            }
+          ]
+        }
+      ]
+    }
+  ]
+}

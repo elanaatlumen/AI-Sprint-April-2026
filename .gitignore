@@ -8,6 +8,11 @@
 
 # testing
 /coverage
+test_suites/reports/
+test_suites/API_integration_tests/postman/reports/*.xml
+test_suites/API_integration_tests/postman/reports/*.html
+.cookie-jar.json
+**/*cookie-jar*.json
 
 # next.js
 /.next/

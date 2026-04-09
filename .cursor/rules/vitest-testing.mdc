@@ -17,7 +17,7 @@ alwaysApply: true
 ## Vitest Specific Rules
 
 - Vitest is the chosen testing framework for this project.
-- Test files should be colocated with the files they are testing. For example, if `src/utils/format.ts` exists, its test file should be `src/utils/format.test.ts`.
+- Unit test files live under `test_suites/unit_tests/` with a layout mirroring `lib/` (e.g. `lib/auth.ts` → `test_suites/unit_tests/lib/auth.test.ts`). Imports use `@/` to reference application source.
 - Use `vi.mock` for mocking modules.
 - Use `render` from `@testing-library/react` for testing React components.
 - Use `fireEvent` or `userEvent` for simulating user interactions.

@@ -11,7 +11,7 @@ import {
   generateTeksPrompt,
   type TeksGenerationRequest,
   type MCQGeneration,
-} from "./mcq-generation-schema";
+} from "@/lib/mcq-generation-schema";
 
 const validTeksRequest: TeksGenerationRequest = {
   subject: "Mathematics",

@@ -2,14 +2,41 @@ import { NextRequest, NextResponse } from "next/server";
 import { getCloudflareContext } from "@opennextjs/cloudflare";
 import { openai } from "@ai-sdk/openai";
 import { generateObject } from "ai";
+import { getCurrentUserId } from "@/lib/auth";
 import {
   TeksGenerationRequestSchema,
   MCQGenerationSchema,
+  type MCQGeneration,
   generateTeksPrompt,
   SYSTEM_PROMPT,
   validateTeksRequest,
   validateGeneratedMCQ,
 } from "@/lib/mcq-generation-schema";
+
+/** Deterministic body for integration tests when OPENAI_LIVE_CALLS is not "true". */
+const INTEGRATION_MOCK_MCQ: MCQGeneration = {
+  title: "[INTEGRATION_MOCK] TEKS MCQ",
+  description: "Deterministic mock for automated tests (OPENAI_LIVE_CALLS not true).",
+  question:
+    "This is a twenty-character-plus question stem used only for integration testing.",
+  choices: [
+    { choice_text: "Correct answer for tests", is_correct: true, order_index: 0 },
+    { choice_text: "Incorrect distractor one", is_correct: false, order_index: 1 },
+    { choice_text: "Incorrect distractor two", is_correct: false, order_index: 2 },
+    { choice_text: "Incorrect distractor three", is_correct: false, order_index: 3 },
+  ],
+};
+
+function getOpenAiLiveCallsEnabled(): boolean {
+  try {
+    const { env } = getCloudflareContext();
+    // eslint-disable-next-line @typescript-eslint/no-explicit-any
+    const cloudflareEnv = env as any;
+    return cloudflareEnv.OPENAI_LIVE_CALLS === "true";
+  } catch {
+    return process.env.OPENAI_LIVE_CALLS === "true";
+  }
+}
 
 /**
  * POST /api/mcqs/generate-teks
@@ -17,6 +44,14 @@ import {
  */
 export async function POST(request: NextRequest) {
   try {
+    const userId = await getCurrentUserId();
+    if (!userId) {
+      return NextResponse.json(
+        { error: "Authentication required" },
+        { status: 401 }
+      );
+    }
+
     // 1. Parse request body
     const body = await request.json();
 
@@ -35,7 +70,20 @@ export async function POST(request: NextRequest) {
       );
     }
 
-    // 4. Get environment variables (works for both local dev and Cloudflare Workers)
+    // 4. Live OpenAI only when OPENAI_LIVE_CALLS === "true"; otherwise deterministic mock
+    if (!getOpenAiLiveCallsEnabled()) {
+      const mockErrors = validateGeneratedMCQ(INTEGRATION_MOCK_MCQ);
+      if (mockErrors.length > 0) {
+        console.error("Integration mock MCQ failed validation:", mockErrors);
+        return NextResponse.json(
+          { error: "Generated content validation failed", details: mockErrors },
+          { status: 500 }
+        );
+      }
+      return NextResponse.json(INTEGRATION_MOCK_MCQ);
+    }
+
+    // 5. Get environment variables (works for both local dev and Cloudflare Workers)
     let apiKey: string;
     let modelName: string;
 
@@ -63,7 +111,7 @@ export async function POST(request: NextRequest) {
     }
     console.log(`Using OpenAI model: ${modelName}`);
 
-    // 5. Generate structured prompt
+    // 6. Generate structured prompt
     const prompt = generateTeksPrompt(validatedData);
     console.log("Generated prompt for TEKS:", {
       subject: validatedData.subject,
@@ -71,7 +119,7 @@ export async function POST(request: NextRequest) {
       standard_code: validatedData.standard_code,
     });
 
-    // 6. Call OpenAI with structured output
+    // 7. Call OpenAI with structured output
     const startTime = Date.now();
 
     // Set the API key in process.env for the OpenAI client
@@ -88,7 +136,7 @@ export async function POST(request: NextRequest) {
 
     console.log(`MCQ generated in ${generationTime}ms`);
 
-    // 7. Validate generated MCQ
+    // 8. Validate generated MCQ
     const mcqValidationErrors = validateGeneratedMCQ(object);
     if (mcqValidationErrors.length > 0) {
       console.error("Generated MCQ validation failed:", mcqValidationErrors);
@@ -101,7 +149,7 @@ export async function POST(request: NextRequest) {
       );
     }
 
-    // 8. Log successful generation
+    // 9. Log successful generation
     console.log("Successfully generated MCQ:", {
       title: object.title,
       question_length: object.question.length,
@@ -109,7 +157,7 @@ export async function POST(request: NextRequest) {
       correct_choice: object.choices.findIndex((c) => c.is_correct),
     });
 
-    // 9. Return generated MCQ
+    // 10. Return generated MCQ
     return NextResponse.json(object);
   } catch (error) {
     console.error("TEKS MCQ generation error:", error);

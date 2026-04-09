@@ -23,7 +23,7 @@ import {
   getCurrentSession,
   isAuthenticated,
   getCurrentUserId,
-} from "./auth";
+} from "@/lib/auth";
 
 describe("hashPassword / verifyPassword", () => {
   it("verifyPassword returns true for password matching hash", async () => {

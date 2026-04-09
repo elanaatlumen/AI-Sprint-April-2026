@@ -4,7 +4,7 @@
  */
 
 import { describe, it, expect, beforeEach, vi } from "vitest";
-import { MCQService, CreateMCQData } from "./mcq-service";
+import { MCQService, CreateMCQData } from "@/lib/services/mcq-service";
 import { D1Database } from "@/lib/d1-client";
 
 // Mock the D1 client functions

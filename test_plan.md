@@ -1,7 +1,7 @@
 # QuizMaker Test Plan
 
-**Version**: 1.4 (Draft)  
-**Last Updated**: 2026-04-07  
+**Version**: 1.12 (Draft)  
+**Last Updated**: 2026-04-09  
 **Status**: Draft for Review
 
 **Living document**: Keep this file aligned with the repo. When you add or change automated tests, update [Current Status](#current-status), [Living document — unit tests & documented behaviors](#living-document--unit-tests--documented-behaviors), and [Document History](#document-history). Run `npm run test:run` before recording counts.
@@ -34,10 +34,13 @@
 - [Implementation Phases](#implementation-phases)
 - [Unit Test Implementation Plan](#unit-test-implementation-plan)
 - [Living document — unit tests & documented behaviors](#living-document--unit-tests--documented-behaviors)
+- [Integration harness (Newman)](#integration-harness-newman) *(subsection under Living document)*
+- [Authentication API collection (Newman) — review notes](#authentication-api-collection-newman--review-notes) *(subsection under Living document)*
 - [Security and Compliance (OWASP WSTG)](#security-and-compliance-owasp-wstg)
 - [Explicit Exclusions (This Phase)](#explicit-exclusions-this-phase)
 - [Test Data and Cleanup Policy](#test-data-and-cleanup-policy)
 - [Risk Assessment and Coverage Gaps](#risk-assessment-and-coverage-gaps)
+- [Integrated API suites — review notes](#integrated-api-suites--review-notes-coverage--security) *(subsection under Risk Assessment)*
 - [CI/CD and Reporting](#cicd-and-reporting)
 - [Bugs](#bugs)
 - [Document History](#document-history)
@@ -77,11 +80,11 @@ Work is staged in **[Implementation Phases](#implementation-phases)** (0–4): h
 | Area | Status |
 |------|--------|
 | Unit (Vitest) | 🚧 In progress — **62** tests in **4** files (`npm run test:run`); config: [`vitest.config.mjs`](./vitest.config.mjs) |
-| Integration (Newman) | ⏳ Planned |
+| Integration (Newman) | **✅** Newman **Stages 1–4** (harness, auth, MCQ, TEKS); `npm run test:integration` runs all four via [`scripts/run-integration.sh`](./scripts/run-integration.sh) (JUnit + HTML — [`README`](./test_suites/API_integration_tests/postman/README.md)). **🚧** [GitHub Actions CI](.github/workflows/ci.yml): job **`unit`** (`npm run test:run:ci`) then **`integration`** (`npm run test:integration` with `npm run dev:ci`) on push/PR to **`main`** / **`master`**. |
 | UI (Selenium) | ⏳ Planned |
 | OWASP-aligned security checks | ⏳ Planned (partially covered by unit security cases) |
 
-See [Living document — unit tests & documented behaviors](#living-document--unit-tests--documented-behaviors) for the authoritative unit inventory and behaviors asserted by tests.
+See [Living document — unit tests & documented behaviors](#living-document--unit-tests--documented-behaviors) for the authoritative unit inventory and behaviors asserted by tests, and [Integration harness (Newman)](#integration-harness-newman) for the Newman smoke harness and paths.
 
 ---
 
@@ -134,7 +137,7 @@ The PRDs do not define global `REQ-###` IDs. This plan uses **stable internal ID
 ### Unit — Vitest
 
 - **Rules**: [`.cursor/rules/vitest-testing.mdc`](./.cursor/rules/vitest-testing.mdc)
-- **Placement**: Colocated `*.test.ts` next to source (per guide and vitest rule file).
+- **Placement**: Unit tests under `test_suites/unit_tests/` mirroring `lib/` (per [TEST_CASE_GUIDE.MD](./docs/TEST_CASE_GUIDE.MD) and [vitest rule](./.cursor/rules/vitest-testing.mdc)); [`vitest.config.mjs`](./vitest.config.mjs) `include` targets `test_suites/unit_tests/**/*.test.ts`.
 - **Scope**: Isolated logic; mock D1, OpenAI, and `fetch`; `beforeEach` → `vi.clearAllMocks()`.
 
 ### Integration — Postman + Newman
@@ -146,7 +149,7 @@ The PRDs do not define global `REQ-###` IDs. This plan uses **stable internal ID
 ### UI — Selenium
 
 - **Rules**: [`.cursor/rules/SeleniumTesting.mdc`](./.cursor/rules/SeleniumTesting.mdc)
-- **Layout**: e.g. `tests/ui/src/pages`, `tests/ui/src/tests` (canonical structure in rule file).
+- **Layout**: e.g. `test_suites/UI_tests/src/pages`, `test_suites/UI_tests/src/tests` (canonical structure in [SeleniumTesting.mdc](./.cursor/rules/SeleniumTesting.mdc)).
 - **Locators**: `data-testid` > stable `id` > accessible attributes > CSS > XPath.
 
 ---
@@ -155,16 +158,16 @@ The PRDs do not define global `REQ-###` IDs. This plan uses **stable internal ID
 
 **Context**: Local secrets and model configuration live in [`.dev.vars`](../.dev.vars) at workspace root (e.g. `OPENAI_API_KEY`, `OPENAI_MODEL`). **Do not commit secrets**; tests must reference env var **names** only.
 
-**Planned flag (assumption — not yet in PRD text)**:
+**Implementation** ( [`app/api/mcqs/generate-teks/route.ts`](./app/api/mcqs/generate-teks/route.ts); not yet in PRD text):
 
 | Variable | Purpose |
 |----------|---------|
-| `OPENAI_LIVE_CALLS` (boolean string: `true` / `false`) | When **`true`**, application uses live OpenAI calls using `OPENAI_API_KEY` / `OPENAI_MODEL`. When **`false`**, OpenAI is **not** called; responses are **deterministic mocks** suitable for stable automation. |
+| `OPENAI_LIVE_CALLS` (boolean string: `true` / other) | When **`true`**, `generate-teks` uses live OpenAI with `OPENAI_API_KEY` / `OPENAI_MODEL`. **Otherwise** (unset or any value other than `true`), the route returns a **deterministic mock** MCQ and does **not** call OpenAI — suitable for `npm run test:integration` without quota use. |
 
 **Process**:
 
-1. **Design and first test development**: set `OPENAI_LIVE_CALLS=true` so integration/UI tests can validate real API behavior for the initial round.
-2. **After tests are completed and proofed**: set `OPENAI_LIVE_CALLS=false` for ongoing automation so runs do not consume quota and remain stable.
+1. **Live TEKS proofing**: set `OPENAI_LIVE_CALLS=true` (e.g. in `.dev.vars`) with a valid API key.  
+2. **Default automation**: omit the variable or set it to `false` so Newman Stage 4 receives the mock **200** response.
 
 This flag **limits** reliance on the live API key while preserving an explicit switch for exploratory or regression checks.
 
@@ -172,7 +175,7 @@ This flag **limits** reliance on the live API key while preserving an explicit s
 
 ## Test Conventions (from TEST_CASE_GUIDE)
 
-- **Folders**: Unit colocated; integration under `tests/integration/<feature>/` or Postman collection paths; UI under `tests/ui/` with feature subfolders.
+- **Folders**: Unit tests under `test_suites/unit_tests/`; API integration under `test_suites/API_integration_tests/` (e.g. Postman/Newman); UI under `test_suites/UI_tests/` with feature subfolders.
 - **Headers (YAML)** for automated cases:
 
 ```yaml
@@ -340,7 +343,7 @@ These scenarios are **browser-level critical workflows** (Selenium, per [`.curso
 | **Expected outcome** | Authenticated session; user reaches MCQ area (e.g. `/mcqs` per PRD); no inline validation errors on valid data. |
 | **Fail if** | HTTP 4xx/5xx on signup without recovery message; no redirect; duplicate email does not surface expected conflict feedback. |
 | **Files / routes** | `app/signup/page.tsx`, `components/signup-form.tsx`, `POST /api/auth/signup` |
-| **Automation** | `tests/ui/…`; per-test login not needed (starts logged out). |
+| **Automation** | `test_suites/UI_tests/…`; per-test login not needed (starts logged out). |
 
 ---
 
@@ -493,13 +496,13 @@ Phases follow [docs/TEST_PLAN_TEMPLATE.md](./docs/TEST_PLAN_TEMPLATE.md) (*Imple
 
 **Objective**: Make automation repeatable before feature suites land.
 
-**Status**: ⏳ Planned
+**Status**: 🚧 In progress — Vitest + Newman harness pieces landed; Selenium harness and full Phase 0 exit criteria **not** complete.
 
 **Tasks**
 
-1. Vitest project wiring (colocated `*.test.ts`), baseline npm script(s).  
-2. Postman environment (`baseUrl`, naming for cookie/session vars); Newman command + reporters per [APITesting-Postman.mdc](./.cursor/rules/APITesting-Postman.mdc).  
-3. Selenium driver factory, folder layout under `tests/ui/` per [SeleniumTesting.mdc](./.cursor/rules/SeleniumTesting.mdc).  
+1. Vitest project wiring (`test_suites/unit_tests/**/*.test.ts` mirroring `lib/`), baseline npm script(s).  
+2. **✅ Done (Newman slice)**: Postman environment (`baseUrl`, `sessionCookieName`, `sessionCookieValue`); local env file; `npm run test:integration` ([`scripts/run-integration.sh`](./scripts/run-integration.sh): Newman + **cli** / **junit** / **htmlextra**); harness collection smoke: `GET /api/auth/me` unauthenticated → **401**; paths under [`test_suites/API_integration_tests/postman/`](./test_suites/API_integration_tests/postman/README.md); cookie-jar patterns documented in README per [APITesting-Postman.mdc](./.cursor/rules/APITesting-Postman.mdc). **`npm run test:run:ci`** emits Vitest JUnit to `test_suites/reports/vitest-junit.xml`. [`.github/workflows/ci.yml`](./.github/workflows/ci.yml) runs **unit → integration**.  
+3. Selenium driver factory, folder layout under `test_suites/UI_tests/` per [SeleniumTesting.mdc](./.cursor/rules/SeleniumTesting.mdc).  
 4. Document test data prefixes and deferred cleanup policy (see [Test Data and Cleanup Policy](#test-data-and-cleanup-policy)).
 
 **Security testing in this phase**
@@ -509,7 +512,7 @@ Phases follow [docs/TEST_PLAN_TEMPLATE.md](./docs/TEST_PLAN_TEMPLATE.md) (*Imple
 | Secrets & config | Information gathering / deployment hygiene | No `OPENAI_API_KEY` or `SESSION_SECRET` in collections, reports, or screenshots; `.dev.vars` / CI secrets only; cookie jar files gitignored. |
 | Tooling safety | Error handling (general) | Fail builds on leaked patterns in test artifacts where feasible (optional grep in CI). |
 
-**Exit criteria**: Empty or smoke unit run passes locally; Newman runs a no-op or health request; Selenium launches browser against target URL.
+**Exit criteria**: Empty or smoke unit run passes locally; Newman runs against a **running** app (`npm run test:integration` — **requires** `npm run dev` / `npm run dev:ci` or equivalent so `{{baseUrl}}` responds; CI uses `dev:ci`). **JUnit**: `test_suites/reports/vitest-junit.xml` (Vitest, `test:run:ci`); `test_suites/API_integration_tests/postman/reports/newman-{harness,auth,mcq,teks}-junit.xml`. **HTML** (htmlextra): `newman-{harness,auth,mcq,teks}.html` in the same `reports/` folder. All generated reports **gitignored**. Selenium launches browser against target URL (Selenium slice still open).
 
 ---
 
@@ -517,14 +520,14 @@ Phases follow [docs/TEST_PLAN_TEMPLATE.md](./docs/TEST_PLAN_TEMPLATE.md) (*Imple
 
 **Objective**: Cover registration, login, session, logout/me, and route protection per [BASIC_AUTHENTICATION.md](./docs/BASIC_AUTHENTICATION.md).
 
-**Status**: ⏳ Planned
+**Status**: 🚧 In progress — **Newman auth API suite** delivered ([`quizmaker-auth.postman_collection.json`](./test_suites/API_integration_tests/postman/collections/quizmaker-auth.postman_collection.json)); UI/E2E still ⏳.
 
 **Functional deliverables**
 
 | Layer | Deliverables |
 |--------|--------------|
 | **Unit** | `lib/auth.ts` (hash/verify, sign/verify session, cookie helpers); `lib/services/user-service.ts` with mocked D1. |
-| **Integration** | Postman folder: signup/login/logout/me; 400/401/409 paths; cookie capture + manual `Cookie` header fallback for Newman. |
+| **Integration** | **✅ Postman**: signup/login/logout/me; 400/401/409; `GET /api/mcqs` without session → 401; unique email per run. Cookie jar between requests; `disableCookies` where unauthenticated behavior is required. |
 | **UI / E2E** | E2E-001, E2E-002, E2E-003, E2E-010; signup/login forms and redirects. |
 
 **Security testing in this phase**
@@ -544,7 +547,7 @@ Phases follow [docs/TEST_PLAN_TEMPLATE.md](./docs/TEST_PLAN_TEMPLATE.md) (*Imple
 
 **Objective**: Cover MCQ lifecycle and ownership per [MCQ_CRUD.md](./docs/MCQ_CRUD.md).
 
-**Status**: ⏳ Planned
+**Status**: 🚧 In progress — **Newman MCQ API suite** delivered ([`quizmaker-mcq.postman_collection.json`](./test_suites/API_integration_tests/postman/collections/quizmaker-mcq.postman_collection.json)); UI/E2E still ⏳.
 
 **Dependencies**: Phase 1 complete (authenticated sessions for APIs and UI).
 
@@ -553,7 +556,7 @@ Phases follow [docs/TEST_PLAN_TEMPLATE.md](./docs/TEST_PLAN_TEMPLATE.md) (*Imple
 | Layer | Deliverables |
 |--------|--------------|
 | **Unit** | `lib/services/mcq-service.ts` — validation, ownership branches, attempt logic (mocked D1). |
-| **Integration** | `GET/POST /api/mcqs`; `GET/PUT/DELETE /api/mcqs/[id]`; `POST /api/mcqs/[id]/attempts`; pagination/search query params; assert **actual** POST vs GET response shapes. |
+| **Integration** | **✅ Postman (Stage 3)**: `GET/POST /api/mcqs`; `GET/PUT/DELETE /api/mcqs/[id]`; `POST/GET .../attempts`; unauthenticated **401**; pagination/search; validation **400**; cross-user **PUT/DELETE** → **404**; owner delete **204**. |
 | **UI / E2E** | E2E-004 through E2E-008 (create, edit, preview/submit, delete, search/pagination). |
 
 **Security testing in this phase**
@@ -573,7 +576,7 @@ Phases follow [docs/TEST_PLAN_TEMPLATE.md](./docs/TEST_PLAN_TEMPLATE.md) (*Imple
 
 **Objective**: Cover TEKS dialog, `POST /api/mcqs/generate-teks`, schema, and create-page integration per [TEKS_ALIGNED_MCQ.md](./docs/TEKS_ALIGNED_MCQ.md).
 
-**Status**: ⏳ Planned
+**Status**: 🚧 In progress — **Newman TEKS API suite** delivered ([`quizmaker-teks.postman_collection.json`](./test_suites/API_integration_tests/postman/collections/quizmaker-teks.postman_collection.json)); route enforces **401** without session; **`OPENAI_LIVE_CALLS`** — live OpenAI only when env is **`true`**, otherwise deterministic mock (see [`app/api/mcqs/generate-teks/route.ts`](./app/api/mcqs/generate-teks/route.ts)). UI/E2E still ⏳.
 
 **Dependencies**: Phase 1–2 complete (authenticated user; save MCQ after generation).
 
@@ -582,7 +585,7 @@ Phases follow [docs/TEST_PLAN_TEMPLATE.md](./docs/TEST_PLAN_TEMPLATE.md) (*Imple
 | Layer | Deliverables |
 |--------|--------------|
 | **Unit** | `lib/mcq-generation-schema.ts` (and request schema if separate) — valid/invalid payloads; mock `generateObject` / OpenAI client. |
-| **Integration** | `POST /api/mcqs/generate-teks` with valid TEKS body; `OPENAI_LIVE_CALLS=true` for initial proofing; `false` + mock for regression. |
+| **Integration** | **✅ Postman (Stage 4)**: `POST /api/mcqs/generate-teks` — **401** without session; **400** (Zod + `validateTeksRequest`); **200** with valid body when **`OPENAI_LIVE_CALLS` is not `true`** (mock). Set **`OPENAI_LIVE_CALLS=true`** for live OpenAI proofing. |
 | **UI / E2E** | E2E-009 — cascades, loading/error states, populate form, save. |
 
 **Security testing in this phase**
@@ -602,12 +605,12 @@ Phases follow [docs/TEST_PLAN_TEMPLATE.md](./docs/TEST_PLAN_TEMPLATE.md) (*Imple
 
 **Objective**: Wire suites into CI, define smoke vs full regression, and keep security checks from Phases 1–3 from regressing.
 
-**Status**: ⏳ Planned
+**Status**: 🚧 In progress — GitHub Actions [**`.github/workflows/ci.yml`**](./.github/workflows/ci.yml) runs **`unit`** (`npm run test:run:ci`) then **`integration`** (`needs: unit`; Newman against `npm run dev:ci`). Uploads artifacts **vitest-junit**, **newman-reports** (XML + HTML only — no `.dev.vars`, API keys, or cookie jars). **⏳** Smoke E2E pack, full regression E2E-001…E2E-010, and scheduled security regression bundle **not** complete.
 
 **Tasks**
 
-1. Pipeline order: unit → integration (Newman) → UI (nightly or gated).  
-2. Publish JUnit/HTML reports per [CI/CD and Reporting](#cicd-and-reporting).  
+1. **✅** Pipeline order **unit → integration** (Newman) in CI; **⏳** UI (nightly or gated).  
+2. **✅** JUnit + HTML paths for Vitest and Newman per [CI/CD and Reporting](#cicd-and-reporting); **⏳** broader publish/nightly policy per team.  
 3. **Smoke**: E2E pack from [Cross-scenario ordering](#cross-scenario-ordering-recommended).  
 4. **Regression**: Full E2E-001…E2E-010 where applicable.  
 5. **Security regression bundle** (automated subset): re-run critical Newman checks (no-auth MCQ + generate-teks, IDOR, invalid JSON) on each integration stage; re-run E2E-003 and E2E-010 on UI stage.
@@ -659,13 +662,13 @@ This section is the **approved** rollout for **Vitest unit tests only**. It deep
 
 ### Phase U-0 — Vitest harness only
 
-**Responsibility**: Tooling so colocated `*.test.ts` files can run. **Out of scope**: Postman, Newman, Selenium, real D1, real OpenAI.
+**Responsibility**: Tooling so `test_suites/unit_tests/**/*.test.ts` can run. **Out of scope**: Postman, Newman, Selenium, real D1, real OpenAI.
 
 | Order | To-do | Testable checkpoint |
 |-------|--------|----------------------|
 | U-0.1 | Add Vitest (add `@testing-library/react` only when a **later** phase tests components—**do not** add component tests in U-0). | `package.json` includes a `vitest` script; `vitest run` completes. |
 | U-0.2 | Add Vitest config aligned with Next/TypeScript path aliases (`@/` as used by source under test). **Note**: this repo uses [`vitest.config.mjs`](./vitest.config.mjs) (ESM) for compatibility with Vitest 4 / Vite 7 on supported Node versions. | A sanity import of a trivial `@/` module passes, or the first real test file from U-1 satisfies this; remove any throwaway file after U-1 if used. |
-| U-0.3 | Document colocation (`foo.ts` → `foo.test.ts`), `beforeEach(() => vi.clearAllMocks())`. | Review checkpoint (README or team doc). |
+| U-0.3 | Document unit layout (`test_suites/unit_tests/` mirrors `lib/`), `beforeEach(() => vi.clearAllMocks())`. | Review checkpoint (README or team doc). |
 
 **Phase exit**: One intentional passing test that proves path aliases; command documented for local/CI.
 
@@ -731,7 +734,7 @@ Each row is a **chunk** (Plan → Review → Approve → Test).
 |-------|-------------|--------|----------------------|
 | U-4.1 | MCQ generation output schema | Valid object passes; missing `question` fails; wrong choice count; multiple `is_correct` per schema | Schema tests green |
 | U-4.2 | TEKS request schema | If `TeksGenerationRequestSchema` (or similar) lives under `lib/`, required fields and invalid shapes | Green or **N/A** documented in review |
-| U-4.2b | Zod vs `validateTeksRequest` | Document split: whitespace-only strings may pass Zod `min(1)` but fail `validateTeksRequest` — see [Living document](#living-document--unit-tests--documented-behaviors) | Cases in [`lib/mcq-generation-schema.test.ts`](./lib/mcq-generation-schema.test.ts) green |
+| U-4.2b | Zod vs `validateTeksRequest` | Document split: whitespace-only strings may pass Zod `min(1)` but fail `validateTeksRequest` — see [Living document](#living-document--unit-tests--documented-behaviors) | Cases in [`test_suites/unit_tests/lib/mcq-generation-schema.test.ts`](./test_suites/unit_tests/lib/mcq-generation-schema.test.ts) green |
 | U-4.3 | Pure helpers only | If `validateGeneratedMCQ` or prompt builders are pure and in `lib/`, test them; do not add React component tests here | Green or N/A |
 
 **Security-oriented unit checks**: Oversize strings rejected if schema enforces max length; invalid types rejected.
@@ -767,7 +770,47 @@ Each row is a **chunk** (Plan → Review → Approve → Test).
 
 ## Living document — unit tests & documented behaviors
 
-This section records **what the unit suite currently proves** and **non-obvious product behaviors** those tests encode. Update it whenever Vitest files or expectations change.
+This section records **what automated tests currently prove** (unit and integration, where applicable) and **non-obvious product behaviors** those tests encode. Update it whenever Vitest files, Newman collections, or expectations change.
+
+### Integration harness (Newman)
+
+**Command**: `npm run test:integration` (from repo root; **bash** [`scripts/run-integration.sh`](./scripts/run-integration.sh)). **Prerequisite**: application reachable at `baseUrl` (default `http://127.0.0.1:3000`), e.g. `npm run dev` or `npm run dev:ci` (CI).
+
+| Artifact | Purpose |
+|----------|---------|
+| [`test_suites/API_integration_tests/postman/collections/quizmaker-harness.postman_collection.json`](./test_suites/API_integration_tests/postman/collections/quizmaker-harness.postman_collection.json) | Stage 1: **Harness** → **Smoke — GET /api/auth/me (unauthenticated)** — **401** + JSON `error`. |
+| [`test_suites/API_integration_tests/postman/collections/quizmaker-auth.postman_collection.json`](./test_suites/API_integration_tests/postman/collections/quizmaker-auth.postman_collection.json) | Stage 2: signup (201/400/409), `me`, logout, login (200/400/401), `GET /api/mcqs` without session (**401**). |
+| [`test_suites/API_integration_tests/postman/collections/quizmaker-mcq.postman_collection.json`](./test_suites/API_integration_tests/postman/collections/quizmaker-mcq.postman_collection.json) | Stage 3: MCQ list/search/pagination, CRUD, attempts, cross-user **PUT/DELETE**; self-contained users A/B via collection variables. |
+| [`test_suites/API_integration_tests/postman/collections/quizmaker-teks.postman_collection.json`](./test_suites/API_integration_tests/postman/collections/quizmaker-teks.postman_collection.json) | Stage 4: `generate-teks` — **401**, **400** (Zod empty body + whitespace `topic_specifics`), **200** mock path. |
+| [`test_suites/API_integration_tests/postman/environments/local.postman_environment.json`](./test_suites/API_integration_tests/postman/environments/local.postman_environment.json) | `baseUrl`, `sessionCookieName` (`quizmaker-session`), `sessionCookieValue` (placeholder). |
+| `test_suites/reports/vitest-junit.xml` | Vitest JUnit from **`npm run test:run:ci`** (generated; gitignored). |
+| `test_suites/API_integration_tests/postman/reports/newman-{harness,auth,mcq,teks}-junit.xml` | Newman JUnit (one file per collection; gitignored). |
+| `test_suites/API_integration_tests/postman/reports/newman-{harness,auth,mcq,teks}.html` | Newman **htmlextra** HTML (one file per collection; gitignored). |
+
+**Last recorded**: **Aggregate Newman** (Stages 1–4): **46** requests, **85** assertions. Per collection: harness — 1 request, 2 assertions; auth — 16 requests, 31 assertions; MCQ — 24 requests, 42 assertions; TEKS — 5 requests, 10 assertions.
+
+### Authentication API collection (Newman) — review notes
+
+Review notes for Stage 2 [`quizmaker-auth.postman_collection.json`](./test_suites/API_integration_tests/postman/collections/quizmaker-auth.postman_collection.json): **coverage gaps** the suite does not exercise, and **security-relevant observations** from a static review (not a substitute for WSTG walk-throughs or browser-level checks).
+
+**Coverage gaps (integration)**
+
+- No cases for **malformed / non-JSON** bodies or **wrong / missing `Content-Type`** on `POST` signup/login (implementation-dependent outcomes).  
+- No assertions on **`Set-Cookie`**, cookie **name**, or **attributes** (HttpOnly, Secure, SameSite); Newman rarely validates these.  
+- No explicit checks that JSON bodies **never** include **password** or **password hash** (only implied by happy-path `user` shape checks).  
+- No **injection-style** or **boundary** strings in signup fields (e.g. length limits, HTML-like content) beyond the cases already in the collection.  
+- **Rate limiting**, **lockout**, and similar controls — out of scope unless implemented in routes.  
+- **`POST /api/auth/logout` without an existing session** not explicitly covered.  
+- **Authorization beyond auth APIs** (e.g. MCQ ownership) is only touched via unauthenticated **`GET /api/mcqs`**; fuller MCQ coverage is deferred to the MCQ integration collection.
+
+**Security-relevant observations**
+
+- Login returns the **same** generic **`Invalid credentials`** message for **wrong password** and **unknown email**, which aligns with common **anti–account-enumeration** practice; the suite asserts that behavior.  
+- **`disableCookies`** is used where **unauthenticated** behavior must be guaranteed (`GET /api/auth/me`, `GET /api/mcqs`), reducing false passes from Newman’s cookie jar.  
+- **Strict matching** on `error` / `message` strings aids **regression** detection but can break on copy or **i18n** changes—maintenance tradeoff.  
+- **Cookie flags**, **CSRF**, and **cookie-theft** resistance are **not** validated in Newman; treat **browser/E2E**, **manual WSTG**, or **specialized tooling** as complementary where required.
+
+---
 
 ### TEKS generate request: `TeksGenerationRequestSchema` vs `validateTeksRequest`
 
@@ -779,7 +822,7 @@ This section records **what the unit suite currently proves** and **non-obvious 
 
 **Why it matters for testing**: Integration cases must not assume that “passed Zod” implies “passed all server validation.” Unit tests document the split explicitly.
 
-**Vitest coverage (file [`lib/mcq-generation-schema.test.ts`](./lib/mcq-generation-schema.test.ts))**:
+**Vitest coverage (file [`test_suites/unit_tests/lib/mcq-generation-schema.test.ts`](./test_suites/unit_tests/lib/mcq-generation-schema.test.ts))**:
 
 | Test case (title) | What it asserts |
 |-------------------|-----------------|
@@ -795,10 +838,10 @@ This section records **what the unit suite currently proves** and **non-obvious 
 
 | File | Tests (approx.) | Primary focus | Requirement IDs |
 |------|-----------------|---------------|-----------------|
-| [`lib/auth.test.ts`](./lib/auth.test.ts) | 13 | `hashPassword` / `verifyPassword`; `signSession` / `verifySession`; cookie-backed session helpers (`next/headers` mocked) | AUTH-002, AUTH-003 |
-| [`lib/services/user-service.test.ts`](./lib/services/user-service.test.ts) | 13 | `UserService` CRUD-style methods with mocked `@/lib/d1-client` | AUTH-001, AUTH-003 |
-| [`lib/services/mcq-service.test.ts`](./lib/services/mcq-service.test.ts) | 20 | `MCQService` create/read/update/delete, pagination search params, `recordAttempt`, `userOwnsMCQ` (mocked D1) | MCQ-001…MCQ-005 |
-| [`lib/mcq-generation-schema.test.ts`](./lib/mcq-generation-schema.test.ts) | 16 | `TeksGenerationRequestSchema`, `MCQGenerationSchema`, `validateTeksRequest`, `validateGeneratedMCQ`, `generateTeksPrompt` | TEKS-002, TEKS-003 |
+| [`test_suites/unit_tests/lib/auth.test.ts`](./test_suites/unit_tests/lib/auth.test.ts) | 13 | `hashPassword` / `verifyPassword`; `signSession` / `verifySession`; cookie-backed session helpers (`next/headers` mocked) | AUTH-002, AUTH-003 |
+| [`test_suites/unit_tests/lib/services/user-service.test.ts`](./test_suites/unit_tests/lib/services/user-service.test.ts) | 13 | `UserService` CRUD-style methods with mocked `@/lib/d1-client` | AUTH-001, AUTH-003 |
+| [`test_suites/unit_tests/lib/services/mcq-service.test.ts`](./test_suites/unit_tests/lib/services/mcq-service.test.ts) | 20 | `MCQService` create/read/update/delete, pagination search params, `recordAttempt`, `userOwnsMCQ` (mocked D1) | MCQ-001…MCQ-005 |
+| [`test_suites/unit_tests/lib/mcq-generation-schema.test.ts`](./test_suites/unit_tests/lib/mcq-generation-schema.test.ts) | 16 | `TeksGenerationRequestSchema`, `MCQGenerationSchema`, `validateTeksRequest`, `validateGeneratedMCQ`, `generateTeksPrompt` | TEKS-002, TEKS-003 |
 
 **`mcq-generation-schema` suite breakdown** (for traceability):
 
@@ -884,7 +927,10 @@ Per stakeholder direction:
 - Performance and accessibility **strategies** — deferred phase.  
 - Full OWASP manual penetration — this plan covers **automated-aligned** checks, not a full engagement.  
 - Email-based flows — none in scope for auth (no forgot-password).  
-- **OPENAI_LIVE_CALLS** — implementation must exist before flag-based tests; track as dependency.
+- **OPENAI_LIVE_CALLS** — implemented in [`app/api/mcqs/generate-teks/route.ts`](./app/api/mcqs/generate-teks/route.ts); integration expects mock path when not `true`.  
+- **CI integration job** — depends on **`next dev`** (`dev:ci`) and a reachable **`baseUrl`**; if D1 / Cloudflare bindings differ on GitHub-hosted runners vs local, the **integration** job may need adjustment (remote `baseUrl`, Wrangler, or self-hosted runner).  
+- **Newman auth API (`quizmaker-auth`)** — documented integration gaps (malformed JSON, `Content-Type`, cookie assertions, etc.); see [Authentication API collection (Newman) — review notes](#authentication-api-collection-newman--review-notes).  
+- **Newman MCQ (`quizmaker-mcq`)** — TEKS generation and full UI flows are **not** covered; exhaustive injection/length fuzzing deferred unless required by implementation.
 
 ### Testing risks
 
@@ -893,15 +939,37 @@ Per stakeholder direction:
 | Newman cookie handling differs from Postman GUI | Auth suites flaky or false negatives | Medium | Manual cookie injection + cookie jar flags per APITesting-Postman.mdc |
 | Live OpenAI nondeterminism | Brittle assertions | Medium | Primary automation with `OPENAI_LIVE_CALLS=false` and schema-focused assertions |
 | D1 state shared across runs | Interference | Medium | Unique emails/MCQ titles per run even without cleanup |
+| CI integration vs local stack | Integration job fails if app/D1 not available in runner | Medium | Align `baseUrl` / bindings with [`.github/workflows/ci.yml`](./.github/workflows/ci.yml); see [Coverage gaps](#coverage-gaps-explicit) |
+
+### Integrated API suites — review notes (coverage & security)
+
+Supplements [Coverage gaps (explicit)](#coverage-gaps-explicit) and [Authentication API collection (Newman) — review notes](#authentication-api-collection-newman--review-notes) with a consolidated view of **Newman Stages 1–4** (harness, auth, MCQ, TEKS). Not a substitute for full WSTG walk-throughs or browser-level testing.
+
+**Coverage gaps (integration and automation)**
+
+1. **Authentication (`quizmaker-auth`)** — No **non-JSON** bodies or wrong/missing **`Content-Type`** on signup/login. No **`Set-Cookie`** assertions (name, **HttpOnly**, **Secure**, **SameSite**). **`POST /api/auth/logout`** without an existing session not explicitly covered. No **boundary / injection-style** strings in signup fields beyond current cases. **Rate limiting / lockout** not covered unless implemented in routes.
+2. **MCQ (`quizmaker-mcq`)** — **Cross-user `GET /api/mcqs/:id`** (IDOR read) not explicitly asserted (cross-user **PUT/DELETE** are covered). **Fuzz / length limits** on titles, questions, choices (oversized payloads) not systematically covered in Newman. **Malformed JSON** on MCQ **POST/PUT** not covered. **TEKS UI** and full **preview** flows are not in these API collections.
+3. **TEKS (`quizmaker-teks`)** — **`OPENAI_LIVE_CALLS=true`** (live OpenAI) path is **not** part of stable Newman assertions (by design: mock path for **200**). **429 / 503 / 504** from the AI client are not exercised. **Generate-teks** with **valid TEKS fields** but edge lengths (e.g. very long `topic_specifics`) not exhaustively covered.
+4. **CI** — **GitHub Actions `integration`** job depends on **`next dev`** + app/D1 behavior on the runner; may differ from a developer’s **Wrangler** / **Cloudflare** setup—may need tuning or a **staging `baseUrl`**.
+5. **UI / E2E** — **Selenium** smoke and **E2E-001…E2E-010** (and **E2E-009** TEKS UI) remain **out of scope** for current Newman suites.
+
+**Security-relevant observations**
+
+1. **Newman limits** — Does not validate **browser** concerns: **CSRF**, **cookie theft**, **CSP**, **clickjacking**—complement with **E2E** or **manual WSTG** where required.
+2. **Session / cookies** — Same as existing auth review notes: **strict string** assertions on errors help regression but can break on **i18n** or copy changes.
+3. **API surface** — **Middleware** does not authenticate **`/api/*`** by design; each route must enforce auth—the suites spot-check **401** on key routes, not every **verb/path** combination.
+4. **Artifacts** — **JUnit/HTML** reports must stay free of **secrets**; CI is configured for XML/HTML only—**operational discipline** on uploads still matters.
+5. **Account enumeration** — Auth suite already notes **consistent “Invalid credentials”** for wrong password vs unknown email (anti-enumeration)—still worth periodic **product review**.
 
 ---
 
 ## CI/CD and Reporting
 
-- **Unit**: `npm test` / `npm run test:run` with [`vitest.config.mjs`](./vitest.config.mjs); fail fast on PR when wired to CI.  
-- **Integration**: `newman run <collection.json> -e <env.json> --reporters junit,htmlextra` per [`.cursor/rules/APITesting-Postman.mdc`](./.cursor/rules/APITesting-Postman.mdc).  
+- **GitHub Actions**: [`.github/workflows/ci.yml`](./.github/workflows/ci.yml) — job **`unit`** runs **`npm run test:run:ci`** (Vitest + JUnit → `test_suites/reports/vitest-junit.xml`); job **`integration`** **`needs: unit`**, starts **`npm run dev:ci`**, **`wait-on`** `http://127.0.0.1:3000`, runs **`npm run test:integration`**. Artifacts: **vitest-junit**, **newman-reports** (`*.xml`, `*.html`); do **not** upload secrets or cookie jars.  
+- **Unit (local)**: `npm test` / `npm run test:run` with [`vitest.config.mjs`](./vitest.config.mjs). **CI / JUnit file**: `npm run test:run:ci`.  
+- **Integration**: [`scripts/run-integration.sh`](./scripts/run-integration.sh) runs **harness**, **auth**, **MCQ**, **TEKS** with [`local.postman_environment.json`](./test_suites/API_integration_tests/postman/environments/local.postman_environment.json) and reporters **cli**, **junit**, **htmlextra** (see [Integration harness (Newman)](#integration-harness-newman)).  
 - **UI**: Selenium + Jest (per Selenium rule); HTML/Allure-style reports optional.  
-- Publish JUnit XML where Jenkins or similar consumes it.
+- Publish JUnit / Newman XML (and optional HTML) where Jenkins, GitHub Actions, or similar consumes them.
 
 ---
 
@@ -924,3 +992,11 @@ Per stakeholder direction:
 | 1.2 | 2026-04-07 | Test plan | Implementation phases with per-phase security testing |
 | 1.3 | 2026-04-07 | Test plan | Unit Test Implementation Plan (approved subsection) |
 | 1.4 | 2026-04-07 | Test plan | Living-document guidance; unit inventory; TEKS Zod vs validateTeksRequest behavior + tests |
+| 1.5 | 2026-04-08 | Test plan | Newman Stage 1 harness documented: Current Status, Phase 0, Living document (integration subsection), CI/CD; version bump |
+| 1.6 | 2026-04-08 | Test plan | Test layout: `test_suites/` with `unit_tests`, `API_integration_tests`, `UI_tests`; Vitest + Postman paths moved; `tests/integration/` removed; guide + vitest rule aligned |
+| 1.7 | 2026-04-08 | Test plan | Stage 2 Newman auth collection (`quizmaker-auth`); `test:integration` runs harness + auth; JUnit `newman-harness-junit.xml` + `newman-auth-junit.xml`; Phase 1 integration row updated |
+| 1.8 | 2026-04-08 | Test plan | Living document: Newman auth review notes (coverage gaps + security observations); TOC; Risk Assessment coverage-gaps bullet; version bump |
+| 1.9 | 2026-04-08 | Test plan | Stage 3 Newman MCQ collection (`quizmaker-mcq`); `test:integration` runs harness + auth + MCQ; JUnit `newman-mcq-junit.xml`; Current Status, Phase 0/2, Living document (integration), CI/CD, Risk coverage gaps; version bump |
+| 1.10 | 2026-04-08 | Test plan | Stage 4 Newman TEKS (`quizmaker-teks`); `generate-teks` **401** + `OPENAI_LIVE_CALLS` mock; `test:integration` + JUnit `newman-teks-junit.xml`; Phase 3 + Living document + CI/CD + Risk; version bump |
+| 1.11 | 2026-04-09 | Test plan | Stage 5 CI: [`.github/workflows/ci.yml`](./.github/workflows/ci.yml); `test:run:ci`, `dev:ci`, Newman htmlextra + [`scripts/run-integration.sh`](./scripts/run-integration.sh); `.gitignore`; Current Status, Phase 0/4, Living document (aggregate Newman counts, Vitest JUnit + HTML paths), CI/CD, Risk; version bump |
+| 1.12 | 2026-04-09 | Test plan | Risk Assessment: [Integrated API suites — review notes](#integrated-api-suites--review-notes-coverage--security) (coverage gaps + security); TOC; version bump |

@@ -21,10 +21,10 @@ This guide defines conventions, structure, and strategies for AI-assisted test a
 - **RECOMMENDED**: Should follow unless justified; LLM can propose exceptions.
 
 # Global Conventions
-- Folder structure: Unit tests colocated with source files; Integration tests in `/tests/integration/`; UI tests in `/tests/ui/` with feature-based subfolders.  `REQUIRED`
+- Folder structure: Unit tests under `test_suites/unit_tests/` (mirroring source layout under `lib/`); API integration (Postman/Newman) under `test_suites/API_integration_tests/`; UI tests under `test_suites/UI_tests/` with feature-based subfolders.  `REQUIRED`
 - **Test Organization**: Organize tests by feature/domain when possible. Group related tests together. Use consistent naming patterns within test suites.  `RECOMMENDED`
 - **Test Suite Structure**: Structure test suites logically (by feature, by user journey, by risk level). Use test grouping/describe blocks to organize related tests.  `RECOMMENDED`
-- File naming: Use meaningful, descriptive names (e.g., `auth-service.test.ts`, `password.test.ts`). Test files should be colocated next to the files they test.
+- File naming: Use meaningful, descriptive names (e.g., `auth-service.test.ts`, `password.test.ts`). QuizMaker places unit tests under `test_suites/unit_tests/` with a layout mirroring `lib/` (see Unit Tests folder below).
 - Header metadata: `@type`, `@module`, `@risk`, `@requirement`, `@assumptions`, `@success_criteria`, `@tags`
 - Tagging: `@unit`, `@integration`, `@ui`; risk: `low`, `medium`, `high`
 - **Framework-Specific Rules**: Reference framework-specific testing guides (e.g., `PlaywrightTesting.mdc`, `SeleniumTesting.mdc`, `APITesting-Postman.mdc`) for detailed patterns and best practices. Framework guides SHOULD be consulted when writing tests for specific frameworks.  `REQUIRED`
@@ -35,7 +35,7 @@ This guide defines conventions, structure, and strategies for AI-assisted test a
   - Mark assumptions explicitly (e.g., `ASSUMPTION: Multiple status codes acceptable due to security check order`)
 
 # Unit Tests
-**Folder:** Colocate test files next to the files they test (e.g., `utils/format.test.ts` next to `utils/format.ts`)  `REQUIRED`
+**Folder:** QuizMaker: `test_suites/unit_tests/` mirroring `lib/` (e.g. `test_suites/unit_tests/lib/auth.test.ts` ↔ `lib/auth.ts`). General pattern: colocate or mirror source tree.  `REQUIRED`
 **Naming:** `Method_Scenario_ExpectedResult` or `should_<doX>_when_<condition>`; file names should be meaningful and descriptive (e.g., `auth-service.test.ts`)  
 **Rules:**
 - Isolation: fully isolate; use mocks/stubs.  `REQUIRED`
@@ -52,7 +52,7 @@ This guide defines conventions, structure, and strategies for AI-assisted test a
   - Reset in `beforeEach` hook, not `afterEach` (ensures clean state before test runs)
 
 # Integration Tests
-**Folder:** `/tests/integration/<feature>/` or tool-specific locations (e.g., `/tests/postman/collections/post-build/` for Postman collections)  
+**Folder:** `test_suites/API_integration_tests/<feature>/` or tool-specific locations (e.g., `test_suites/API_integration_tests/postman/collections/` for Postman collections)  
 **Naming:** Use meaningful, descriptive names that clearly indicate the feature and test type (e.g., "Post-Build Auth Integration Tests", "MCQ CRUD Integration Tests")  
 **Rules:**
 - Scope: test interactions between two or more components.  `REQUIRED`
@@ -73,7 +73,7 @@ This guide defines conventions, structure, and strategies for AI-assisted test a
 - **Response structure differences**: POST and GET endpoints may return different response structures (e.g., POST returns `{ attempt_id, selected_choice: {...} }` while GET returns `{ attempts: [{ id, selected_choice_id, ... }] }`). Tests must match actual implementation, not assume consistency.  `REQUIRED`
 
 # UI Tests
-**Folder:** `/tests/ui/`  
+**Folder:** `test_suites/UI_tests/` (feature subfolders as needed)  
 **Naming:** `should_<user_journey>_when_<scenario>`  
 **Rules:**
 - Locator strategy: stable IDs/data-qa; fallback documented.  `REQUIRED`

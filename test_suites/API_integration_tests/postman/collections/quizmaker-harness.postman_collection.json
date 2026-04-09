@@ -1,0 +1,42 @@
+{
+  "info": {
+    "_postman_id": "a1b2c3d4-harness-0001-quizmaker",
+    "name": "QuizMaker Integration — Harness",
+    "description": "Stage 1 smoke collection. Verifies the API base URL is reachable and returns expected unauthenticated behavior.\n\nPrerequisite: run the app (`npm run dev`) so {{baseUrl}} responds.",
+    "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
+  },
+  "item": [
+    {
+      "name": "Harness",
+      "item": [
+        {
+          "name": "Smoke — GET /api/auth/me (unauthenticated)",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": "{{baseUrl}}/api/auth/me",
+            "description": "Expects 401 when no session cookie is sent. Confirms the Next.js API route is up."
+          },
+          "response": [],
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "pm.test('Status is 401 (not logged in)', function () {",
+                  "    pm.response.to.have.status(401);",
+                  "});",
+                  "pm.test('JSON error indicates auth failure', function () {",
+                  "    const j = pm.response.json();",
+                  "    pm.expect(j).to.have.property('error');",
+                  "});"
+                ],
+                "type": "text/javascript"
+              }
+            }
+          ]
+        }
+      ]
+    }
+  ]
+}

@@ -25,9 +25,9 @@ Rules are phrased as SHOULD / SHOULD NOT and represent preferred patterns for Cu
 
 ---
 
-## Canonical Project Structure
+## Canonical Project Structure (QuizMaker)
 ```text
-tests/ui/
+test_suites/UI_tests/
  ├─ src/
  │   ├─ fixtures          # Custom fixtures (authenticated page, test data)
  │   ├─ pages             # Page Object Model classes
@@ -43,7 +43,7 @@ tests/ui/
 import { defineConfig, devices } from '@playwright/test';
 
 export default defineConfig({
-  testDir: './tests/ui/src/tests',
+  testDir: './test_suites/UI_tests/src/tests',
   fullyParallel: true,
   forbidOnly: !!process.env.CI,
   retries: process.env.CI ? 2 : 0,
