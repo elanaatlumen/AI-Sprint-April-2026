@@ -3,7 +3,7 @@
 ---
 title: Project Testing Guide
 version: 0.1
-last_updated: 2026-01-22
+last_updated: 2026-04-09
 tiers: [required, recommended]
 ---
 
@@ -27,7 +27,7 @@ This guide defines conventions, structure, and strategies for AI-assisted test a
 - File naming: Use meaningful, descriptive names (e.g., `auth-service.test.ts`, `password.test.ts`). QuizMaker places unit tests under `test_suites/unit_tests/` with a layout mirroring `lib/` (see Unit Tests folder below).
 - Header metadata: `@type`, `@module`, `@risk`, `@requirement`, `@assumptions`, `@success_criteria`, `@tags`
 - Tagging: `@unit`, `@integration`, `@ui`; risk: `low`, `medium`, `high`
-- **Framework-Specific Rules**: Reference framework-specific testing guides (e.g., `PlaywrightTesting.mdc`, `SeleniumTesting.mdc`, `APITesting-Postman.mdc`) for detailed patterns and best practices. Framework guides SHOULD be consulted when writing tests for specific frameworks.  `REQUIRED`
+- **Framework-Specific Rules**: Reference framework-specific testing guides (e.g., `PlaywrightTesting.mdc`, `APITesting-Postman.mdc`) for detailed patterns and best practices. The legacy `SeleniumTesting.mdc` file is **archived** (pointer only); use Playwright for UI automation. Framework guides SHOULD be consulted when writing tests for specific frameworks.  `REQUIRED`
 - **Test Documentation**: Document test decisions and patterns.  `RECOMMENDED`
   - Explain why certain patterns are used (e.g., flexible assertions, session management strategy)
   - Document known issues and workarounds
@@ -523,5 +523,5 @@ You are a QA engineer. Read the following feature description + acceptance crite
 
 # Appendix: Glossary & References
 - Oracle → success/failure criteria.
-- References: Microsoft, IBM, Selenium, Cypress, Testing Best Practices Guides.
+- References: Microsoft, IBM, Playwright, Cypress, Testing Best Practices Guides.
 

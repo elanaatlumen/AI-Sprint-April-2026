@@ -9,6 +9,8 @@
 # testing
 /coverage
 test_suites/reports/
+test_suites/UI_tests/playwright-report/
+test_suites/UI_tests/test-results/
 test_suites/API_integration_tests/postman/reports/*.xml
 test_suites/API_integration_tests/postman/reports/*.html
 .cookie-jar.json

@@ -1,7 +1,7 @@
 # QuizMaker Test Plan
 
-**Version**: 1.12 (Draft)  
-**Last Updated**: 2026-04-09  
+**Version**: 1.18 (Draft)  
+**Last Updated**: 2026-04-10  
 **Status**: Draft for Review
 
 **Living document**: Keep this file aligned with the repo. When you add or change automated tests, update [Current Status](#current-status), [Living document — unit tests & documented behaviors](#living-document--unit-tests--documented-behaviors), and [Document History](#document-history). Run `npm run test:run` before recording counts.
@@ -63,7 +63,7 @@ QuizMaker uses a **test pyramid**:
 |--------|--------|--------|--------|
 | **Unit (Vitest)** | Services, validation, auth helpers, pure UI logic | Highest | Fastest |
 | **Integration (Postman + Newman)** | HTTP APIs, cookies/session, D1-backed behavior, JSON contracts | Medium | Medium |
-| **UI / E2E (Selenium)** | Critical journeys, smoke, security-relevant browser behavior | Lowest | Slowest |
+| **UI / E2E (Playwright)** | Critical journeys, smoke, security-relevant browser behavior | Lowest | Slowest |
 
 ### Philosophy (aligned with TEST_CASE_GUIDE)
 
@@ -81,7 +81,7 @@ Work is staged in **[Implementation Phases](#implementation-phases)** (0–4): h
 |------|--------|
 | Unit (Vitest) | 🚧 In progress — **62** tests in **4** files (`npm run test:run`); config: [`vitest.config.mjs`](./vitest.config.mjs) |
 | Integration (Newman) | **✅** Newman **Stages 1–4** (harness, auth, MCQ, TEKS); `npm run test:integration` runs all four via [`scripts/run-integration.sh`](./scripts/run-integration.sh) (JUnit + HTML — [`README`](./test_suites/API_integration_tests/postman/README.md)). **🚧** [GitHub Actions CI](.github/workflows/ci.yml): job **`unit`** (`npm run test:run:ci`) then **`integration`** (`npm run test:integration` with `npm run dev:ci`) on push/PR to **`main`** / **`master`**. |
-| UI (Selenium) | ⏳ Planned |
+| UI (Playwright) | 🚧 **Stages 0–4 (partial)** — harness, smoke, auth fixture, **auth UI** ([`auth-login.spec.ts`](./test_suites/UI_tests/src/tests/auth-login.spec.ts), [`auth-signup.spec.ts`](./test_suites/UI_tests/src/tests/auth-signup.spec.ts)); **MCQ list** ([`mcq-list.spec.ts`](./test_suites/UI_tests/src/tests/mcq-list.spec.ts), [`mcq-list.page.ts`](./test_suites/UI_tests/src/pages/mcq-list.page.ts), [`create-mcq-via-api.ts`](./test_suites/UI_tests/src/helpers/create-mcq-via-api.ts)); **MCQ create/edit** ([`mcq-create-edit.spec.ts`](./test_suites/UI_tests/src/tests/mcq-create-edit.spec.ts), [`mcq-form.page.ts`](./test_suites/UI_tests/src/pages/mcq-form.page.ts)); **Next priorities** — TEKS UI with dialog on create (**⏳**), preview with answer submission (**⏳**), logout / session (**⏳**), CI smoke & regression packaging (**⏳**) |
 | OWASP-aligned security checks | ⏳ Planned (partially covered by unit security cases) |
 
 See [Living document — unit tests & documented behaviors](#living-document--unit-tests--documented-behaviors) for the authoritative unit inventory and behaviors asserted by tests, and [Integration harness (Newman)](#integration-harness-newman) for the Newman smoke harness and paths.
@@ -116,7 +116,7 @@ The PRDs do not define global `REQ-###` IDs. This plan uses **stable internal ID
 
 ```
         ┌─────────────┐
-        │ UI / E2E    │  Selenium — critical paths, smoke, selected OWASP UI checks
+        │ UI / E2E    │  Playwright — critical paths, smoke, selected OWASP UI checks
         ├─────────────┤
         │ Integration │  Postman + Newman — APIs, sessions, contracts
         ├─────────────┤
@@ -146,10 +146,10 @@ The PRDs do not define global `REQ-###` IDs. This plan uses **stable internal ID
 - **CLI**: **Newman** runs collections in CI (the project standard; sometimes referred to informally as “Postman CLI”).
 - **Practices**: Schema assertions; verify **actual** response shapes against route handlers; handle boolean DB quirks; cookie jar vs manual `Cookie` header per Newman limitations; separate setup requests (no `pm.sendRequest` for blocking setup).
 
-### UI — Selenium
+### UI — Playwright
 
-- **Rules**: [`.cursor/rules/SeleniumTesting.mdc`](./.cursor/rules/SeleniumTesting.mdc)
-- **Layout**: e.g. `test_suites/UI_tests/src/pages`, `test_suites/UI_tests/src/tests` (canonical structure in [SeleniumTesting.mdc](./.cursor/rules/SeleniumTesting.mdc)).
+- **Rules**: [`.cursor/rules/PlaywrightTesting.mdc`](./.cursor/rules/PlaywrightTesting.mdc) (see also [archived Selenium pointer](./.cursor/rules/SeleniumTesting.mdc) for legacy links)
+- **Layout**: e.g. `test_suites/UI_tests/src/pages`, `test_suites/UI_tests/src/tests` (canonical structure in [PlaywrightTesting.mdc](./.cursor/rules/PlaywrightTesting.mdc)).
 - **Locators**: `data-testid` > stable `id` > accessible attributes > CSS > XPath.
 
 ---
@@ -236,7 +236,7 @@ This flag **limits** reliance on the live API key while preserving an explicit s
 - Logout clears session for subsequent calls.  
 - Protected API behavior: e.g. MCQ endpoints return 401 without session.
 
-**UI / E2E (Selenium)**
+**UI / E2E (Playwright)**
 
 - Signup and login forms validation and happy paths.  
 - Redirect from `/` and `/mcqs` when unauthenticated.  
@@ -311,7 +311,7 @@ This flag **limits** reliance on the live API key while preserving an explicit s
 
 ## Major End-to-End Test Scenarios
 
-These scenarios are **browser-level critical workflows** (Selenium, per [`.cursor/rules/SeleniumTesting.mdc`](./.cursor/rules/SeleniumTesting.mdc)). Each maps to internal requirement IDs and PRD sections. When authoring executable cases, assign `TC-{feature}-{nnn}` and the YAML headers from [Test Conventions](#test-conventions-from-test_case_guide).
+These scenarios are **browser-level critical workflows** (Playwright, per [`.cursor/rules/PlaywrightTesting.mdc`](./.cursor/rules/PlaywrightTesting.mdc)). Each maps to internal requirement IDs and PRD sections. When authoring executable cases, assign `TC-{feature}-{nnn}` and the YAML headers from [Test Conventions](#test-conventions-from-test_case_guide).
 
 ### Summary matrix
 
@@ -378,7 +378,7 @@ These scenarios are **browser-level critical workflows** (Selenium, per [`.curso
 | Field | Content |
 |--------|---------|
 | **Requirements** | MCQ-001, MCQ-003, MCQ-004 — Create flow, `POST /api/mcqs`, `/mcqs/create` |
-| **Preconditions** | Logged-in user (E2E-002 or `beforeAll` login per Selenium rule for non-auth tests). |
+| **Preconditions** | Logged-in user (E2E-002 or `beforeAll` login per Playwright testing rule for non-auth tests). |
 | **Steps** | 1) Go to `/mcqs/create`. 2) Enter title, question, optional description within limits. 3) Add 2–6 choices; mark exactly one correct. 4) Submit/save. 5) Open `/mcqs`. |
 | **Expected outcome** | New MCQ appears in table; title/question align with input. |
 | **Fail if** | Save errors without message; MCQ missing from list; wrong choice marked correct in preview/API. |
@@ -478,7 +478,7 @@ These scenarios are **browser-level critical workflows** (Selenium, per [`.curso
 
 **Unit test rollout detail**: See [Unit Test Implementation Plan](#unit-test-implementation-plan) (Phases U-0…U-5, Plan → Review → Approve → Test per chunk).
 
-Phases follow [docs/TEST_PLAN_TEMPLATE.md](./docs/TEST_PLAN_TEMPLATE.md) (*Implementation Phases*) and align with the test pyramid: **unit first**, then **integration (Postman + Newman)**, then **UI/E2E (Selenium)**. Each phase lists **security testing** tied to [OWASP WSTG](https://owasp.org/www-project-web-security-testing-guide/) themes (versioned IDs such as `WSTG-v42-*` when documenting cases). Status uses: ✅ complete · 🚧 in progress · ⏳ planned · ❌ blocked.
+Phases follow [docs/TEST_PLAN_TEMPLATE.md](./docs/TEST_PLAN_TEMPLATE.md) (*Implementation Phases*) and align with the test pyramid: **unit first**, then **integration (Postman + Newman)**, then **UI/E2E (Playwright)**. Each phase lists **security testing** tied to [OWASP WSTG](https://owasp.org/www-project-web-security-testing-guide/) themes (versioned IDs such as `WSTG-v42-*` when documenting cases). Status uses: ✅ complete · 🚧 in progress · ⏳ planned · ❌ blocked.
 
 ### Phase overview
 
@@ -496,13 +496,13 @@ Phases follow [docs/TEST_PLAN_TEMPLATE.md](./docs/TEST_PLAN_TEMPLATE.md) (*Imple
 
 **Objective**: Make automation repeatable before feature suites land.
 
-**Status**: 🚧 In progress — Vitest + Newman harness pieces landed; Selenium harness and full Phase 0 exit criteria **not** complete.
+**Status**: 🚧 In progress — Vitest + Newman harness pieces landed; **Playwright Stage 0** (config, `npm run test:playwright` smoke) **✅**; broader Phase 0 guardrails / CI wiring for Playwright **optional / TBD**.
 
 **Tasks**
 
 1. Vitest project wiring (`test_suites/unit_tests/**/*.test.ts` mirroring `lib/`), baseline npm script(s).  
 2. **✅ Done (Newman slice)**: Postman environment (`baseUrl`, `sessionCookieName`, `sessionCookieValue`); local env file; `npm run test:integration` ([`scripts/run-integration.sh`](./scripts/run-integration.sh): Newman + **cli** / **junit** / **htmlextra**); harness collection smoke: `GET /api/auth/me` unauthenticated → **401**; paths under [`test_suites/API_integration_tests/postman/`](./test_suites/API_integration_tests/postman/README.md); cookie-jar patterns documented in README per [APITesting-Postman.mdc](./.cursor/rules/APITesting-Postman.mdc). **`npm run test:run:ci`** emits Vitest JUnit to `test_suites/reports/vitest-junit.xml`. [`.github/workflows/ci.yml`](./.github/workflows/ci.yml) runs **unit → integration**.  
-3. Selenium driver factory, folder layout under `test_suites/UI_tests/` per [SeleniumTesting.mdc](./.cursor/rules/SeleniumTesting.mdc).  
+3. Playwright config and folder layout under `test_suites/UI_tests/` per [PlaywrightTesting.mdc](./.cursor/rules/PlaywrightTesting.mdc).  
 4. Document test data prefixes and deferred cleanup policy (see [Test Data and Cleanup Policy](#test-data-and-cleanup-policy)).
 
 **Security testing in this phase**
@@ -512,7 +512,7 @@ Phases follow [docs/TEST_PLAN_TEMPLATE.md](./docs/TEST_PLAN_TEMPLATE.md) (*Imple
 | Secrets & config | Information gathering / deployment hygiene | No `OPENAI_API_KEY` or `SESSION_SECRET` in collections, reports, or screenshots; `.dev.vars` / CI secrets only; cookie jar files gitignored. |
 | Tooling safety | Error handling (general) | Fail builds on leaked patterns in test artifacts where feasible (optional grep in CI). |
 
-**Exit criteria**: Empty or smoke unit run passes locally; Newman runs against a **running** app (`npm run test:integration` — **requires** `npm run dev` / `npm run dev:ci` or equivalent so `{{baseUrl}}` responds; CI uses `dev:ci`). **JUnit**: `test_suites/reports/vitest-junit.xml` (Vitest, `test:run:ci`); `test_suites/API_integration_tests/postman/reports/newman-{harness,auth,mcq,teks}-junit.xml`. **HTML** (htmlextra): `newman-{harness,auth,mcq,teks}.html` in the same `reports/` folder. All generated reports **gitignored**. Selenium launches browser against target URL (Selenium slice still open).
+**Exit criteria**: Empty or smoke unit run passes locally; Newman runs against a **running** app (`npm run test:integration` — **requires** `npm run dev` / `npm run dev:ci` or equivalent so `{{baseUrl}}` responds; CI uses `dev:ci`). **JUnit**: `test_suites/reports/vitest-junit.xml` (Vitest, `test:run:ci`); `test_suites/API_integration_tests/postman/reports/newman-{harness,auth,mcq,teks}-junit.xml`. **HTML** (htmlextra): `newman-{harness,auth,mcq,teks}.html` in the same `reports/` folder. All generated reports **gitignored**. **Playwright**: `npm run test:playwright` runs smoke against `dev:ci` (see [`test_suites/UI_tests/README.md`](./test_suites/UI_tests/README.md)); HTML/JUnit under `test_suites/UI_tests/` (gitignored).
 
 ---
 
@@ -547,7 +547,7 @@ Phases follow [docs/TEST_PLAN_TEMPLATE.md](./docs/TEST_PLAN_TEMPLATE.md) (*Imple
 
 **Objective**: Cover MCQ lifecycle and ownership per [MCQ_CRUD.md](./docs/MCQ_CRUD.md).
 
-**Status**: 🚧 In progress — **Newman MCQ API suite** delivered ([`quizmaker-mcq.postman_collection.json`](./test_suites/API_integration_tests/postman/collections/quizmaker-mcq.postman_collection.json)); UI/E2E still ⏳.
+**Status**: 🚧 In progress — **Newman MCQ API suite** delivered ([`quizmaker-mcq.postman_collection.json`](./test_suites/API_integration_tests/postman/collections/quizmaker-mcq.postman_collection.json)); Playwright **MCQ list** and **create/edit forms** ([`mcq-list.spec.ts`](./test_suites/UI_tests/src/tests/mcq-list.spec.ts), [`mcq-create-edit.spec.ts`](./test_suites/UI_tests/src/tests/mcq-create-edit.spec.ts)); full preview/attempts UI/E2E still ⏳.
 
 **Dependencies**: Phase 1 complete (authenticated sessions for APIs and UI).
 
@@ -629,7 +629,7 @@ Phases follow [docs/TEST_PLAN_TEMPLATE.md](./docs/TEST_PLAN_TEMPLATE.md) (*Imple
 
 ## Unit Test Implementation Plan
 
-This section is the **approved** rollout for **Vitest unit tests only**. It deepens the **Unit** rows in [Implementation Phases](#implementation-phases) without duplicating Postman/Newman or Selenium work. Rules: [`.cursor/rules/vitest-testing.mdc`](./.cursor/rules/vitest-testing.mdc).
+This section is the **approved** rollout for **Vitest unit tests only**. It deepens the **Unit** rows in [Implementation Phases](#implementation-phases) without duplicating Postman/Newman or Playwright work. Rules: [`.cursor/rules/vitest-testing.mdc`](./.cursor/rules/vitest-testing.mdc).
 
 ### Scope and principles
 
@@ -654,7 +654,7 @@ This section is the **approved** rollout for **Vitest unit tests only**. It deep
 ### Explicitly out of scope for this plan
 
 - Postman collections, Newman, cookie jars  
-- Selenium / E2E  
+- Playwright / E2E  
 - Direct tests of `app/api/**/route.ts` (integration phase)  
 - Component tests for `signup-form`, `mcq-form`, `teks-generation-dialog` unless a separate **U-6 components** phase is approved later  
 
@@ -662,7 +662,7 @@ This section is the **approved** rollout for **Vitest unit tests only**. It deep
 
 ### Phase U-0 — Vitest harness only
 
-**Responsibility**: Tooling so `test_suites/unit_tests/**/*.test.ts` can run. **Out of scope**: Postman, Newman, Selenium, real D1, real OpenAI.
+**Responsibility**: Tooling so `test_suites/unit_tests/**/*.test.ts` can run. **Out of scope**: Postman, Newman, UI/E2E automation (Playwright), real D1, real OpenAI.
 
 | Order | To-do | Testable checkpoint |
 |-------|--------|----------------------|
@@ -745,7 +745,7 @@ Each row is a **chunk** (Plan → Review → Approve → Test).
 
 ### Phase U-5 — Unit suite consolidation
 
-**Responsibility**: Running and gating **unit** tests only. **Out of scope**: New domains; Newman/Selenium.
+**Responsibility**: Running and gating **unit** tests only. **Out of scope**: New domains; Newman/Playwright.
 
 | Order | To-do | Testable checkpoint |
 |-------|--------|----------------------|
@@ -884,11 +884,11 @@ Below, mappings are **representative**; exact chapter URLs should use the stable
 - Horizontal privilege: cannot `PUT/DELETE` another user’s `mcq` id.  
 - Optional: replay session cookie after logout → should fail protected calls.
 
-**UI (Selenium)**
+**UI (Playwright)**
 
 - Navigate to `/mcqs` without login → lands on login (or implemented redirect).  
 - No secret material in page source for session (smoke-level).  
-- Cookie attributes verifiable where browser tools allow (document limitation if not assertable in Selenium alone).
+- Cookie attributes verifiable where browser tools allow (document limitation if not assertable in Playwright alone).
 
 ---
 
@@ -951,7 +951,7 @@ Supplements [Coverage gaps (explicit)](#coverage-gaps-explicit) and [Authenticat
 2. **MCQ (`quizmaker-mcq`)** — **Cross-user `GET /api/mcqs/:id`** (IDOR read) not explicitly asserted (cross-user **PUT/DELETE** are covered). **Fuzz / length limits** on titles, questions, choices (oversized payloads) not systematically covered in Newman. **Malformed JSON** on MCQ **POST/PUT** not covered. **TEKS UI** and full **preview** flows are not in these API collections.
 3. **TEKS (`quizmaker-teks`)** — **`OPENAI_LIVE_CALLS=true`** (live OpenAI) path is **not** part of stable Newman assertions (by design: mock path for **200**). **429 / 503 / 504** from the AI client are not exercised. **Generate-teks** with **valid TEKS fields** but edge lengths (e.g. very long `topic_specifics`) not exhaustively covered.
 4. **CI** — **GitHub Actions `integration`** job depends on **`next dev`** + app/D1 behavior on the runner; may differ from a developer’s **Wrangler** / **Cloudflare** setup—may need tuning or a **staging `baseUrl`**.
-5. **UI / E2E** — **Selenium** smoke and **E2E-001…E2E-010** (and **E2E-009** TEKS UI) remain **out of scope** for current Newman suites.
+5. **UI / E2E** — **Playwright** smoke and **E2E-001…E2E-010** (and **E2E-009** TEKS UI) remain **out of scope** for current Newman suites.
 
 **Security-relevant observations**
 
@@ -968,7 +968,7 @@ Supplements [Coverage gaps (explicit)](#coverage-gaps-explicit) and [Authenticat
 - **GitHub Actions**: [`.github/workflows/ci.yml`](./.github/workflows/ci.yml) — job **`unit`** runs **`npm run test:run:ci`** (Vitest + JUnit → `test_suites/reports/vitest-junit.xml`); job **`integration`** **`needs: unit`**, starts **`npm run dev:ci`**, **`wait-on`** `http://127.0.0.1:3000`, runs **`npm run test:integration`**. Artifacts: **vitest-junit**, **newman-reports** (`*.xml`, `*.html`); do **not** upload secrets or cookie jars.  
 - **Unit (local)**: `npm test` / `npm run test:run` with [`vitest.config.mjs`](./vitest.config.mjs). **CI / JUnit file**: `npm run test:run:ci`.  
 - **Integration**: [`scripts/run-integration.sh`](./scripts/run-integration.sh) runs **harness**, **auth**, **MCQ**, **TEKS** with [`local.postman_environment.json`](./test_suites/API_integration_tests/postman/environments/local.postman_environment.json) and reporters **cli**, **junit**, **htmlextra** (see [Integration harness (Newman)](#integration-harness-newman)).  
-- **UI**: Selenium + Jest (per Selenium rule); HTML/Allure-style reports optional.  
+- **UI**: Playwright Test (per [PlaywrightTesting.mdc](./.cursor/rules/PlaywrightTesting.mdc)); `npm run test:playwright` / `test:playwright:list`; HTML + JUnit under `test_suites/UI_tests/` (gitignored); traces/screenshots per config.  
 - Publish JUnit / Newman XML (and optional HTML) where Jenkins, GitHub Actions, or similar consumes them.
 
 ---
@@ -1000,3 +1000,13 @@ Supplements [Coverage gaps (explicit)](#coverage-gaps-explicit) and [Authenticat
 | 1.10 | 2026-04-08 | Test plan | Stage 4 Newman TEKS (`quizmaker-teks`); `generate-teks` **401** + `OPENAI_LIVE_CALLS` mock; `test:integration` + JUnit `newman-teks-junit.xml`; Phase 3 + Living document + CI/CD + Risk; version bump |
 | 1.11 | 2026-04-09 | Test plan | Stage 5 CI: [`.github/workflows/ci.yml`](./.github/workflows/ci.yml); `test:run:ci`, `dev:ci`, Newman htmlextra + [`scripts/run-integration.sh`](./scripts/run-integration.sh); `.gitignore`; Current Status, Phase 0/4, Living document (aggregate Newman counts, Vitest JUnit + HTML paths), CI/CD, Risk; version bump |
 | 1.12 | 2026-04-09 | Test plan | Risk Assessment: [Integrated API suites — review notes](#integrated-api-suites--review-notes-coverage--security) (coverage gaps + security); TOC; version bump |
+| 1.13 | 2026-04-09 | Test plan | UI/E2E stack documented as **Playwright**; links to [PlaywrightTesting.mdc](./.cursor/rules/PlaywrightTesting.mdc); [SeleniumTesting.mdc](./.cursor/rules/SeleniumTesting.mdc) archived; pyramid, phases, CI/reporting, and E2E preamble updated |
+| 1.14 | 2026-04-09 | Test plan | Playwright **Stage 0**: [`test_suites/UI_tests/playwright.config.ts`](./test_suites/UI_tests/playwright.config.ts), smoke spec, `npm run test:playwright`; Current Status, Phase 0, CI/CD bullets; [`test_suites/UI_tests/README.md`](./test_suites/UI_tests/README.md) |
+| 1.15 | 2026-04-09 | Test plan | Playwright **Stage 1**: [`auth-fixture.ts`](./test_suites/UI_tests/src/fixtures/auth-fixture.ts) (`POST /api/auth/signup` → `storageState`), [`authenticated-smoke.spec.ts`](./test_suites/UI_tests/src/tests/authenticated-smoke.spec.ts); README; Current Status |
+| 1.16 | 2026-04-10 | Test plan | Playwright **Stage 2**: auth POMs, [`auth-login.spec.ts`](./test_suites/UI_tests/src/tests/auth-login.spec.ts), [`auth-signup.spec.ts`](./test_suites/UI_tests/src/tests/auth-signup.spec.ts), [`register-via-api.ts`](./test_suites/UI_tests/src/helpers/register-via-api.ts); README; Current Status |
+| 1.17 | 2026-04-10 | Test plan | Playwright **Stage 3 (MCQ list)**: [`mcq-list.spec.ts`](./test_suites/UI_tests/src/tests/mcq-list.spec.ts), [`mcq-list.page.ts`](./test_suites/UI_tests/src/pages/mcq-list.page.ts), [`create-mcq-via-api.ts`](./test_suites/UI_tests/src/helpers/create-mcq-via-api.ts); README Stage 3; Current Status; Phase 2 MCQ UI row |
+| 1.18 | 2026-04-10 | Test plan | Playwright **Stage 4 (MCQ create/edit)**: [`mcq-create-edit.spec.ts`](./test_suites/UI_tests/src/tests/mcq-create-edit.spec.ts), [`mcq-form.page.ts`](./test_suites/UI_tests/src/pages/mcq-form.page.ts); helper `POST /api/mcqs` returns **id**; README Stage 4; Current Status; Phase 2 MCQ UI row |
+| 1.19 | TBD | Test plan | Playwright **Stage 5** — TEKS UI on create (**⏳**); [`app/mcqs/create/page.tsx`](./app/mcqs/create/page.tsx) through [`teks-generation-dialog.tsx`](./components/teks-generation-dialog.tsx); cascaded topic selection **⏳** |
+| 1.20 | TBD | Test plan | Playwright **Stage 6** — preview with answer submission (**⏳**); [`app/mcqs/[id]/preview/page.tsx`](./app/mcqs/[id]/preview/page.tsx) attempt recording **⏳** |
+| 1.21 | TBD | Test plan | Playwright **Stage 7** — logout / session invalidation & protected-route access (**⏳**); packaging **⏳** |
+| 1.22 | TBD | Test plan | Playwright **Stage 8** — CI smoke & full regression bundle integration (**⏳**); [`playwright.config.ts`](./test_suites/UI_tests/playwright.config.ts) gating **⏳** |
